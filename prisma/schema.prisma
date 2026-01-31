@@ -1,0 +1,95 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider        = "prisma-client-js"
+  relationMode    = "prisma"
+  previewFeatures = ["fullTextSearch", "fullTextIndex"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender {
+  Male
+  Female
+  Other
+}
+
+enum PermissionTarget {
+  own
+  any
+}
+
+model FakeCollection {
+  id Int @id @default(autoincrement()) @db.UnsignedInt
+
+  @@map("__no_used")
+}
+
+model SystemConfig {
+  id        Int     @id @default(autoincrement()) @db.UnsignedInt
+  key       String  @unique
+  flag      Boolean @default(false)
+  value     Json
+  isVisible Boolean @default(false)
+
+  createdAt DateTime @default(now()) @db.Timestamp(0)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamp(0)
+
+  @@unique([key, flag])
+}
+
+model Role {
+  id          Int      @id @default(autoincrement()) @db.UnsignedInt
+  name        String   @unique
+  displayName String?
+  createdAt   DateTime @default(now()) @db.Timestamp(0)
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamp(0)
+
+  permissions Permission[]
+  users       User[]
+}
+
+model Permission {
+  id          Int              @id @default(autoincrement()) @db.UnsignedInt
+  name        String
+  displayName String?
+  action      String
+  target      PermissionTarget @default(own)
+  createdAt   DateTime         @default(now()) @db.Timestamp(0)
+  updatedAt   DateTime         @default(now()) @updatedAt @db.Timestamp(0)
+
+  roles Role[]
+
+  @@unique([name, action, target])
+}
+
+model User {
+  id                     Int     @id @default(autoincrement()) @db.UnsignedInt
+  uuid                   String  @unique @default(cuid()) @db.VarChar(36)
+  email                  String  @unique @db.VarChar(384)
+  account                String  @unique @db.VarChar(128)
+  password               String?  @db.VarChar(512)
+  otpSecret              String? @db.VarChar(20)
+  isPhoneVerified        Boolean @default(false)
+  isEmailVerified        Boolean @default(false)
+
+  name        String?  @db.VarChar(50)
+  phone       String?  @db.VarChar(15)
+  avatar      String?  @db.Text
+  gender      Gender?  @default(Other)
+  birthday    DateTime @db.Date
+  countryCode String?  @default("886") @db.VarChar(15)
+
+  metadata Json? @default("{}")
+
+  createdAt DateTime @default(now()) @db.Timestamp(0)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamp(0)
+
+  roles Role[]
+
+  @@fulltext([name])
+}

@@ -1,0 +1,28 @@
+
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(http-equiv="X-UA-Compatible", content="IE=edge")
+    meta(name="viewport", content="width=device-width, initial-scale=1.0")
+    title [SourceKode] Verify you email address.
+  body
+    div#container
+      p Hi #{name}!,
+        br
+        | This is your verification link for your email validation in SourceKode.
+        br
+        | Please use this link list below to finish your verification process.
+        br
+        br
+        | Abuse reporting email: abuse@hnl.com
+      br
+      - var uri = `${targetHost}/auth/verification/email/verify/${code}`
+      p Your link is:
+        a(href=uri) #{uri}
+      br
+      p You can also click 
+        a(href=uri) here
+        |  to continue.
+      footer SourceKode.
+
+        

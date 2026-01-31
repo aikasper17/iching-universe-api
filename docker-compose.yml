@@ -1,0 +1,12 @@
+version: '3.8'
+services:
+  api:
+    scale: 1
+    build:
+      context: .
+      dockerfile: Dockerfile
+    labels:
+      - "traefik.http.services.api.loadbalancer.server.port=80"
+      - "traefik.http.routers.api-api.service=api"
+      - "traefik.http.routers.api-api.entrypoints=http,https"
+      - "traefik.http.routers.api-api.rule=Host(`api.demo.com`)"
