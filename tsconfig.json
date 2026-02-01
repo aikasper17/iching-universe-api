@@ -6,5 +6,6 @@
     "module": "ES2022",
     "allowSyntheticDefaultImports": true
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.old/**"]
 }

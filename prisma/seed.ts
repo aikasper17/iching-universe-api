@@ -1,70 +1,95 @@
 import { PrismaClient } from '@prisma/client'
-import { pbkdf2Sync, randomBytes } from 'crypto';
-import { readFile } from 'fs/promises';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-const prisma = new PrismaClient();
-
-const name = 'admin';
-const email = 'admin@demo.com';
-const randomPsw = randomBytes(6).toString('hex');
+const prisma = new PrismaClient()
 
 async function main() {
-  const privateKey = await readFile(`${join(__dirname, '../.cert')}/private-key.pem`, 'utf-8');
+    console.log('🌱 Seeding database...')
 
-  await prisma.role.createMany({
-    data: [
-      {
-        name: 'super-admin',
-        displayName: '超級管理員'
-      },
-      {
-        name: 'admin',
-        displayName: '管理員',
-      },
+    // 建立訂閱方案
+    const plans = [
+        {
+            tier: 'TIER1' as any,
+            nameZh: '基礎會員',
+            nameEn: 'Basic',
+            description: '每日 5 次起卦 + AI 解卦',
+            price: 19900, // NT$ 199
+            duration: 30,
+            features: ['每日 5 次起卦', 'AI 解卦', '保存記錄'],
+            dailyDivinations: 5,
+            aiInterpretations: true,
+            teacherConsult: false,
+            sortOrder: 1
+        },
+        {
+            tier: 'TIER2' as any,
+            nameZh: '進階會員',
+            nameEn: 'Premium',
+            description: '無限起卦 + AI 解卦 + 老師諮詢',
+            price: 49900, // NT$ 499
+            duration: 30,
+            features: ['無限起卦', 'AI 解卦', '老師諮詢', '專屬教學'],
+            dailyDivinations: 999,
+            aiInterpretations: true,
+            teacherConsult: true,
+            sortOrder: 2
+        }
     ]
-  });
 
-  await prisma.user.create({
-    data: {
-      name,
-      email,
-      account: name,
-      password: pbkdf2Sync(randomPsw, Buffer.from(privateKey, 'utf-8'), 2048, 64, 'sha512').toString('hex'),
-      isEmailVerified: true,
-
-      birthday: new Date(),
-      roles: {
-        connect: [
-          {
-            name: 'super-admin'
-          },
-          {
-            name: 'admin'
-          }
-        ]
-      }
+    for (const plan of plans) {
+        await prisma.subscriptionPlan.upsert({
+            where: { tier: plan.tier },
+            update: plan,
+            create: plan
+        })
     }
-  })
-};
+
+    console.log('✅ Subscription plans created')
+
+    // 建立點數包
+    const packages = [
+        {
+            nameZh: '入門包',
+            nameEn: 'Starter',
+            credits: 100,
+            price: 9900, // NT$ 99
+            bonus: 10,
+            description: '適合初次嘗試',
+            sortOrder: 1
+        },
+        {
+            nameZh: '標準包',
+            nameEn: 'Standard',
+            credits: 500,
+            price: 39900, // NT$ 399
+            bonus: 100,
+            description: '最受歡迎',
+            sortOrder: 2
+        },
+        {
+            nameZh: '超值包',
+            nameEn: 'Premium',
+            credits: 1000,
+            price: 69900, // NT$ 699
+            bonus: 300,
+            description: '超值優惠',
+            sortOrder: 3
+        }
+    ]
+
+    for (const pkg of packages) {
+        await prisma.creditPackage.create({
+            data: pkg
+        })
+    }
+
+    console.log('✅ Credit packages created')
+}
 
 main()
-.then(async () => {
-  console.dir({
-    name,
-    email,
-    password: randomPsw,
-  });
-
-  console.log('seed finished');
-})
-.catch(async (e) => {
-  console.error(e);
-})
-.finally(async () => {
-  await prisma.$disconnect();
-});
+    .catch((e) => {
+        console.error(e)
+        process.exit(1)
+    })
+    .finally(async () => {
+        await prisma.$disconnect()
+    })

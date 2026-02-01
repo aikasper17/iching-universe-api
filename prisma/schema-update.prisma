@@ -1,0 +1,43 @@
+// 在現有 schema 後面加入這些 models
+
+// 卜卦方法
+model DivinationMethod {
+    id          String    @id @default(uuid())
+    nameZh      String    @map("name_zh") @db.VarChar(50)
+    nameQuark   String?   @map("name_quark") @db.VarChar(50)
+    description String    @db.Text
+    algorithm   String    @db.VarChar(50)
+    isActive    Boolean   @default(true) @map("is_active")
+    sortOrder   Int       @default(0) @map("sort_order")
+    
+    divinations Divination[]
+    
+    @@map("divination_methods")
+}
+
+// 卜卦記錄
+model Divination {
+    id              String    @id @default(uuid())
+    userId          String    @map("user_id")
+    methodId        String    @map("method_id")
+    question        String?   @db.Text
+    hexagramId      Int       @map("hexagram_id")
+    changingLines   Json      @map("changing_lines")
+    parameters      Json
+    unlockedBy      UnlockMethod @map("unlocked_by")
+    isPublic        Boolean   @default(false) @map("is_public")
+    viewsCount      Int       @default(0) @map("views_count")
+    createdAt       DateTime  @default(now()) @map("created_at")
+    
+    user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    method          DivinationMethod @relation(fields: [methodId], references: [id])
+    
+    @@index([userId, createdAt])
+    @@map("divinations")
+}
+
+enum UnlockMethod {
+    FREE
+    AD
+    SUBSCRIPTION
+}

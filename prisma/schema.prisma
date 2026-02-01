@@ -1,95 +1,491 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
-  provider        = "prisma-client-js"
-  relationMode    = "prisma"
-  previewFeatures = ["fullTextSearch", "fullTextIndex"]
+    provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+    provider = "mysql"
+    url      = env("DATABASE_URL")
 }
 
-enum Gender {
-  Male
-  Female
-  Other
-}
-
-enum PermissionTarget {
-  own
-  any
-}
-
-model FakeCollection {
-  id Int @id @default(autoincrement()) @db.UnsignedInt
-
-  @@map("__no_used")
-}
-
-model SystemConfig {
-  id        Int     @id @default(autoincrement()) @db.UnsignedInt
-  key       String  @unique
-  flag      Boolean @default(false)
-  value     Json
-  isVisible Boolean @default(false)
-
-  createdAt DateTime @default(now()) @db.Timestamp(0)
-  updatedAt DateTime @default(now()) @updatedAt @db.Timestamp(0)
-
-  @@unique([key, flag])
-}
-
-model Role {
-  id          Int      @id @default(autoincrement()) @db.UnsignedInt
-  name        String   @unique
-  displayName String?
-  createdAt   DateTime @default(now()) @db.Timestamp(0)
-  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamp(0)
-
-  permissions Permission[]
-  users       User[]
-}
-
-model Permission {
-  id          Int              @id @default(autoincrement()) @db.UnsignedInt
-  name        String
-  displayName String?
-  action      String
-  target      PermissionTarget @default(own)
-  createdAt   DateTime         @default(now()) @db.Timestamp(0)
-  updatedAt   DateTime         @default(now()) @updatedAt @db.Timestamp(0)
-
-  roles Role[]
-
-  @@unique([name, action, target])
-}
+// ========================================
+// 使用者 & 認證
+// ========================================
 
 model User {
-  id                     Int     @id @default(autoincrement()) @db.UnsignedInt
-  uuid                   String  @unique @default(cuid()) @db.VarChar(36)
-  email                  String  @unique @db.VarChar(384)
-  account                String  @unique @db.VarChar(128)
-  password               String?  @db.VarChar(512)
-  otpSecret              String? @db.VarChar(20)
-  isPhoneVerified        Boolean @default(false)
-  isEmailVerified        Boolean @default(false)
+    id                      String            @id @default(uuid())
+    email                   String            @unique
+    passwordHash            String            @map("password_hash") @db.VarChar(255)
+    displayName             String?           @map("display_name") @db.VarChar(100)
+    avatarUrl               String?           @map("avatar_url") @db.VarChar(500)
+    role                    UserRole          @default(USER)
+    subscriptionTier        SubscriptionTier  @default(FREE) @map("subscription_tier")
+    subscriptionExpiresAt   DateTime?         @map("subscription_expires_at")
+    dailyDivinationCount    Int               @default(0) @map("divination_count")
+    dailyDivinationResetAt  DateTime          @default(now()) @map("divination_reset_at")
+    dailyAdViewCount        Int               @default(0) @map("daily_ad_view_count")
+    dailyAdViewResetAt      DateTime          @default(now()) @map("daily_ad_view_reset_at")
+    totalAdViews            Int               @default(0) @map("total_ad_views")
+    creditsBalance          Int               @default(0) @map("credits_balance")
+    totalCreditsPurchased   Int               @default(0) @map("total_credits_purchased")
+    createdAt               DateTime          @default(now()) @map("created_at")
+    updatedAt               DateTime          @updatedAt @map("updated_at")
 
-  name        String?  @db.VarChar(50)
-  phone       String?  @db.VarChar(15)
-  avatar      String?  @db.Text
-  gender      Gender?  @default(Other)
-  birthday    DateTime @db.Date
-  countryCode String?  @default("886") @db.VarChar(15)
+    divinations             Divination[]
+    subscriptions           UserSubscription[]
+    payments                Payment[]
+    creditTransactions      CreditTransaction[]
+    teacher                 Teacher?
+    auditLogs               AuditLog[]
+    appointments            Appointment[]
+    reviews                 Review[]
+    adViews                 AdView[]
 
-  metadata Json? @default("{}")
+    @@map("users")
+}
 
-  createdAt DateTime @default(now()) @db.Timestamp(0)
-  updatedAt DateTime @default(now()) @updatedAt @db.Timestamp(0)
+enum UserRole {
+    USER
+    TEACHER
+    ADMIN
+}
 
-  roles Role[]
+enum SubscriptionTier {
+    FREE
+    TIER1
+    TIER2
+}
 
-  @@fulltext([name])
+// ========================================
+// 卦象 & 內容
+// ========================================
+
+model Hexagram {
+    id            Int       @id @default(autoincrement())
+    number        Int       @unique
+    nameZh        String    @map("name_zh") @db.VarChar(50)
+    nameEn        String    @map("name_en") @db.VarChar(100)
+    symbol        String    @db.VarChar(20)
+    trigramUpper  String    @map("trigram_upper") @db.VarChar(20)
+    trigramLower  String    @map("trigram_lower") @db.VarChar(20)
+    element       String?   @db.VarChar(50)
+    attributes    Json?
+
+    @@map("hexagrams")
+}
+
+model HexagramText {
+    id          String      @id @default(uuid())
+    hexagramId  Int         @map("hexagram_id")
+    version     TextVersion
+    judgment    String      @db.Text
+    image       String      @db.Text
+    commentary  String      @db.Text
+    lines       Json
+
+    @@unique([hexagramId, version])
+    @@map("hexagram_texts")
+}
+
+enum TextVersion {
+    TRADITIONAL
+    QUARK
+}
+
+model HexagramYao {
+    id          String      @id @default(uuid())
+    hexagramId  Int         @map("hexagram_id")
+    lineNumber  Int         @map("line_number")
+    version     TextVersion
+    text        String      @db.Text
+    commentary  String      @db.Text
+
+    @@unique([hexagramId, lineNumber, version])
+    @@map("hexagram_yaos")
+}
+
+// ========================================
+// 系統配置
+// ========================================
+
+model SystemConfig {
+    key         String   @id @db.VarChar(100)
+    value       String   @db.Text
+    description String?  @db.Text
+    updatedAt   DateTime @updatedAt @map("updated_at")
+
+    @@map("system_configs")
+}
+
+// ========================================
+// 卜卦系統
+// ========================================
+
+model DivinationMethod {
+    id          String    @id @default(uuid())
+    nameZh      String    @map("name_zh") @db.VarChar(50)
+    nameQuark   String?   @map("name_quark") @db.VarChar(50)
+    description String    @db.Text
+    algorithm   String    @db.VarChar(50)
+    isActive    Boolean   @default(true) @map("is_active")
+    sortOrder   Int       @default(0) @map("sort_order")
+    
+    divinations Divination[]
+    
+    @@map("divination_methods")
+}
+
+model Divination {
+    id              String    @id @default(uuid())
+    userId          String    @map("user_id")
+    methodId        String    @map("method_id")
+    question        String?   @db.Text
+    hexagramId      Int       @map("hexagram_id")
+    changingLines   Json      @map("changing_lines")
+    parameters      Json
+    unlockedBy      UnlockMethod @map("unlocked_by")
+    isPublic        Boolean   @default(false) @map("is_public")
+    viewsCount      Int       @default(0) @map("views_count")
+    createdAt       DateTime  @default(now()) @map("created_at")
+    
+    user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    method          DivinationMethod @relation(fields: [methodId], references: [id])
+    
+    @@index([userId, createdAt])
+    @@map("divinations")
+}
+
+enum UnlockMethod {
+    FREE
+    AD
+    SUBSCRIPTION
+}
+
+// ========================================
+// 訂閱系統
+// ========================================
+
+model SubscriptionPlan {
+    id                String    @id @default(uuid())
+    tier              SubscriptionTier
+    nameZh            String    @map("name_zh") @db.VarChar(50)
+    nameEn            String    @map("name_en") @db.VarChar(50)
+    description       String    @db.Text
+    price             Int       // 分為單位
+    duration          Int       // 天數
+    features          Json      // 功能列表
+    dailyDivinations  Int       @map("daily_divinations")
+    aiInterpretations Boolean   @map("ai_interpretations")
+    teacherConsult    Boolean   @map("teacher_consult")
+    isActive          Boolean   @default(true) @map("is_active")
+    sortOrder         Int       @default(0) @map("sort_order")
+    createdAt         DateTime  @default(now()) @map("created_at")
+    updatedAt         DateTime  @updatedAt @map("updated_at")
+
+    subscriptions     UserSubscription[]
+
+    @@unique([tier])
+    @@map("subscription_plans")
+}
+
+model UserSubscription {
+    id              String    @id @default(uuid())
+    userId          String    @map("user_id")
+    planId          String    @map("plan_id")
+    status          SubscriptionStatus
+    startedAt       DateTime  @map("started_at")
+    expiresAt       DateTime  @map("expires_at")
+    autoRenew       Boolean   @default(false) @map("auto_renew")
+    cancelledAt     DateTime? @map("cancelled_at")
+    createdAt       DateTime  @default(now()) @map("created_at")
+    
+    user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    plan            SubscriptionPlan @relation(fields: [planId], references: [id])
+    payments        Payment[]
+    
+    @@index([userId, status])
+    @@map("user_subscriptions")
+}
+
+enum SubscriptionStatus {
+    ACTIVE
+    EXPIRED
+    CANCELLED
+    PENDING
+}
+
+model Payment {
+    id              String    @id @default(uuid())
+    userId          String    @map("user_id")
+    subscriptionId  String?   @map("subscription_id")
+    amount          Int       // 分為單位
+    currency        String    @default("TWD") @db.VarChar(10)
+    provider        String    @db.VarChar(50)
+    transactionId   String?   @map("transaction_id") @db.VarChar(200)
+    status          PaymentStatus
+    metadata        Json?
+    createdAt       DateTime  @default(now()) @map("created_at")
+    completedAt     DateTime? @map("completed_at")
+    
+    user            User      @relation(fields: [userId], references: [id])
+    subscription    UserSubscription? @relation(fields: [subscriptionId], references: [id])
+    
+    @@index([userId, status])
+    @@map("payments")
+}
+
+enum PaymentStatus {
+    PENDING
+    COMPLETED
+    FAILED
+    REFUNDED
+}
+
+// ========================================
+// 點數系統
+// ========================================
+
+model CreditPackage {
+    id          String    @id @default(uuid())
+    nameZh      String    @map("name_zh") @db.VarChar(50)
+    nameEn      String    @map("name_en") @db.VarChar(50)
+    credits     Int       // 點數數量
+    price       Int       // 分為單位
+    bonus       Int       @default(0) // 額外贈送
+    description String?   @db.Text
+    isActive    Boolean   @default(true) @map("is_active")
+    sortOrder   Int       @default(0) @map("sort_order")
+    createdAt   DateTime  @default(now()) @map("created_at")
+    updatedAt   DateTime  @updatedAt @map("updated_at")
+
+    @@map("credit_packages")
+}
+
+model CreditTransaction {
+    id              String    @id @default(uuid())
+    userId          String    @map("user_id")
+    type            CreditTransactionType
+    amount          Int       // 正數=增加，負數=減少
+    balance         Int       // 交易後餘額
+    relatedId       String?   @map("related_id") // 關聯 ID (payment/divination)
+    description     String?   @db.VarChar(200)
+    createdAt       DateTime  @default(now()) @map("created_at")
+    
+    user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    
+    @@index([userId, createdAt])
+    @@map("credit_transactions")
+}
+
+enum CreditTransactionType {
+    PURCHASE      // 購買
+    GIFT          // 贈送
+    CONSUMPTION   // 消耗
+    REFUND        // 退款
+    ADMIN         // 管理員調整
+}
+
+// ========================================
+// 老師系統
+// ========================================
+
+model Teacher {
+    id              String    @id @default(uuid())
+    userId          String    @unique @map("user_id")
+    displayName     String    @map("display_name") @db.VarChar(100)
+    title           String?   @db.VarChar(100)
+    bio             String?   @db.Text
+    specialties     Json?     // 專長領域
+    experience      Int?      // 執業年資
+    hourlyRate      Int?      @map("hourly_rate") // 時薪（點數）
+    status          TeacherStatus @default(PENDING)
+    verifiedAt      DateTime? @map("verified_at")
+    totalSessions   Int       @default(0) @map("total_sessions")
+    averageRating   Float?    @default(0) @map("average_rating")
+    createdAt       DateTime  @default(now()) @map("created_at")
+    updatedAt       DateTime  @updatedAt @map("updated_at")
+    
+    user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    certifications  TeacherCertification[]
+    appointments    Appointment[]
+    reviews         Review[]
+    
+    @@map("teachers")
+}
+
+enum TeacherStatus {
+    PENDING
+    ACTIVE
+    SUSPENDED
+    REJECTED
+}
+
+model TeacherCertification {
+    id          String    @id @default(uuid())
+    teacherId   String    @map("teacher_id")
+    title       String    @db.VarChar(200)
+    issuer      String    @db.VarChar(200)
+    issuedAt    DateTime  @map("issued_at")
+    fileUrl     String?   @map("file_url") @db.VarChar(500)
+    verified    Boolean   @default(false)
+    verifiedAt  DateTime? @map("verified_at")
+    createdAt   DateTime  @default(now()) @map("created_at")
+    
+    teacher     Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+    
+    @@map("teacher_certifications")
+}
+
+model Appointment {
+    id              String    @id @default(uuid())
+    userId          String    @map("user_id")
+    teacherId       String    @map("teacher_id")
+    divinationId    String?   @map("divination_id")
+    scheduledAt     DateTime  @map("scheduled_at")
+    duration        Int       @default(60) // 分鐘
+    creditsCost     Int       @map("credits_cost")
+    status          AppointmentStatus
+    cancelReason    String?   @map("cancel_reason") @db.Text
+    notes           String?   @db.Text
+    createdAt       DateTime  @default(now()) @map("created_at")
+    completedAt     DateTime? @map("completed_at")
+    
+    user            User      @relation(fields: [userId], references: [id])
+    teacher         Teacher   @relation(fields: [teacherId], references: [id])
+    review          Review?
+    
+    @@index([userId, scheduledAt])
+    @@index([teacherId, scheduledAt])
+    @@map("appointments")
+}
+
+enum AppointmentStatus {
+    PENDING
+    CONFIRMED
+    COMPLETED
+    CANCELLED
+    NO_SHOW
+}
+
+model Review {
+    id              String    @id @default(uuid())
+    appointmentId   String    @unique @map("appointment_id")
+    userId          String    @map("user_id")
+    teacherId       String    @map("teacher_id")
+    rating          Int       // 1-5
+    comment         String?   @db.Text
+    isPublic        Boolean   @default(true) @map("is_public")
+    createdAt       DateTime  @default(now()) @map("created_at")
+    
+    appointment     Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+    user            User      @relation(fields: [userId], references: [id])
+    teacher         Teacher   @relation(fields: [teacherId], references: [id])
+    
+    @@index([teacherId, createdAt])
+    @@map("reviews")
+}
+
+// ========================================
+// 操作日誌
+// ========================================
+
+model AuditLog {
+    id          String    @id @default(uuid())
+    adminId     String    @map("admin_id")
+    action      AuditAction
+    resource    String    @db.VarChar(50)
+    resourceId  String?   @map("resource_id") @db.VarChar(100)
+    changes     Json?     // 變更內容
+    metadata    Json?     // 額外資訊
+    ipAddress   String?   @map("ip_address") @db.VarChar(50)
+    userAgent   String?   @map("user_agent") @db.VarChar(500)
+    createdAt   DateTime  @default(now()) @map("created_at")
+
+    admin       User      @relation(fields: [adminId], references: [id])
+
+    @@index([adminId, createdAt])
+    @@index([resource, createdAt])
+    @@map("audit_logs")
+}
+
+enum AuditAction {
+    CREATE
+    UPDATE
+    DELETE
+    APPROVE
+    REJECT
+    SUSPEND
+    ACTIVATE
+    ADJUST_CREDITS
+    VERIFY
+}
+
+// ========================================
+// 字畫起卦 (Stroke Divination)
+// ========================================
+
+model KangxiStroke {
+    id          Int       @id @default(autoincrement())
+    character   String    @unique @db.VarChar(1)
+    codePoint   String    @map("code_point") @db.VarChar(10)
+    strokes     Int
+    createdAt   DateTime  @default(now()) @map("created_at")
+    
+    @@index([character])
+    @@index([strokes])
+    @@map("kangxi_strokes")
+}
+
+// ========================================
+// 廣告系統
+// ========================================
+
+model AdView {
+    id              String    @id @default(uuid())
+    userId          String    @map("user_id")
+    adProvider      String    @default("ADMOB") @map("ad_provider") @db.VarChar(50)
+    adUnitId        String?   @map("ad_unit_id") @db.VarChar(200)
+    rewardType      AdRewardType @map("reward_type")
+    rewardGranted   Boolean   @default(false) @map("reward_granted")
+    
+    // 驗證資訊
+    clientToken     String?   @map("client_token") @db.VarChar(500)
+    serverVerified  Boolean   @default(false) @map("server_verified")
+    verifiedAt      DateTime? @map("verified_at")
+    
+    // 元數據
+    platform        String?   @db.VarChar(50)
+    userAgent       String?   @map("user_agent") @db.VarChar(500)
+    ipAddress       String?   @map("ip_address") @db.VarChar(50)
+    metadata        Json?
+    
+    createdAt       DateTime  @default(now()) @map("created_at")
+    
+    user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    
+    @@index([userId, createdAt])
+    @@index([userId, rewardGranted])
+    @@map("ad_views")
+}
+
+enum AdRewardType {
+    DIVINATION_UNLOCK
+    CREDITS
+}
+
+model AdConfig {
+    id                      String    @id @default(uuid())
+    key                     String    @unique @db.VarChar(100)
+    
+    dailyFreeDivinations    Int       @default(1) @map("daily_free_divinations")
+    dailyAdLimit            Int       @default(5) @map("daily_ad_limit")
+    adRewardDivinations     Int       @default(1) @map("ad_reward_divinations")
+    
+    admobAppId              String?   @map("admob_app_id") @db.VarChar(200)
+    admobRewardedAdUnitId   String?   @map("admob_rewarded_ad_unit_id") @db.VarChar(200)
+    
+    adSystemEnabled         Boolean   @default(true) @map("ad_system_enabled")
+    
+    updatedAt               DateTime  @updatedAt @map("updated_at")
+    
+    @@map("ad_configs")
 }

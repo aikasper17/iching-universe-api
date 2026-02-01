@@ -1,117 +1,53 @@
-import AutoLoad, { AutoloadPluginOptions } from '@fastify/autoload';
-import { FastifyPluginAsync } from 'fastify';
-import fastifyStatic from '@fastify/static';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import { randomUUID } from 'crypto';
-import Ajv from 'ajv';
-import addFormats from 'ajv-formats';
+import Fastify from 'fastify'
+import { PrismaClient } from '@prisma/client'
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-export type AppOptions = {
-  genReqId: any,
-  bodyLimit: number,
-  maxParamLength: number,
-  ignoreTrailingSlash: boolean,
-  ajv?: any,
-} & Partial<AutoloadPluginOptions>;
-
-const options: AppOptions = {
-  genReqId: randomUUID,
-  // File upload limit: 1GB
-  bodyLimit: 1024 * 1024 * 1024,
-  maxParamLength: 10000,
-  ignoreTrailingSlash: true,
-};
-
-const app: FastifyPluginAsync<AppOptions> = async (
-  fastify,
-  opts,
-): Promise<void> => {
-  // Setup custom validator compiler with isFileType keyword
-  const ajv = new Ajv({
-    removeAdditional: true,
-    useDefaults: true,
-    coerceTypes: true,
-    allErrors: false,
-  });
-
-  // Add format support (email, uri, date-time, etc.)
-  addFormats(ajv);
-
-  // Add custom keyword for file type validation
-  ajv.addKeyword({
-    keyword: 'isFileType',
-    schemaType: 'boolean',
-    compile: (schema: any, parent: any) => {
-      if (schema) {
-        parent.type = 'file';
-      }
-      return () => true;
-    },
-  });
-
-  fastify.setValidatorCompiler(({ schema }) => {
-    return ajv.compile(schema);
-  });
-
-  // Place here your custom code!
-
-  // Do not touch the following lines
-
-  // This loads all plugins defined in plugins
-  // those should be support plugins that are reused
-  // through your application
-  void fastify.register(AutoLoad, {
-    dir: path.join(__dirname, 'plugins'),
-    options: opts,
-  });
-
-  void fastify.register(fastifyStatic, {
-    root: path.join(__dirname, 'public'),
-  });
-
-  // This loads all plugins defined in routes
-  // define your routes in one of these
-  void fastify.register(AutoLoad, {
-    dir: path.join(__dirname, 'routes'),
-    options: opts,
-  });
-
-  fastify.setErrorHandler((error, request, reply) => {
-    const {code, message, statusCode = 500} = error;
-    const {headers} = request;
-    const {payload} = reply;
-
-    console.error(error);
-
-    reply.log.error(
-        {...error, headers},
-        error && error.message,
-    );
-
-    if ([401, 403].includes(Number(statusCode))) {
-      reply.status(statusCode).send({
-        statusCode,
-        code,
-        message,
-      });
-
-      return;
+const fastify = Fastify({
+    logger: {
+        level: process.env.LOG_LEVEL || 'info'
     }
+})
 
-    const result = {
-      statusCode,
-      error: code,
-      message: message || 'Internal Server Error',
-      ...payload,
-    };
+// Prisma instance
+export const prisma = new PrismaClient()
 
-    reply.status(statusCode).send(result);
-  });
-};
+// Plugins
+fastify.register(import('@fastify/cors'), {
+    origin: true
+})
 
-export default app;
-export { app, options };
+fastify.register(import('@fastify/jwt'), {
+    secret: process.env.JWT_SECRET || 'change-me-in-production'
+})
+
+// Health check
+fastify.get('/health', async () => {
+    return { status: 'ok', timestamp: new Date().toISOString() }
+})
+
+// Routes
+fastify.register(import('./routes/auth.js'), { prefix: '/api/auth' })
+fastify.register(import('./routes/hexagram.js'), { prefix: '/api/hexagram' })
+fastify.register(import('./routes/divination.js'), { prefix: '/api/divination' })
+fastify.register(import('./routes/stroke.js'), { prefix: '/api/stroke' })
+fastify.register(import('./routes/subscriptions.js'), { prefix: '/api/subscriptions' })
+fastify.register(import('./routes/credits.js'), { prefix: '/api/credits' })
+fastify.register(import('./routes/teachers.js'), { prefix: '/api/teachers' })
+fastify.register(import('./routes/appointments.js'), { prefix: '/api/appointments' })
+fastify.register(import('./routes/ads.js'), { prefix: '/api/ads' })
+
+// Admin Routes
+fastify.register(import('./routes/admin/index.js'), { prefix: '/api/admin' })
+
+// Start server
+const start = async () => {
+    try {
+        const port = Number(process.env.PORT) || 3000
+        await fastify.listen({ port, host: '0.0.0.0' })
+        console.log(`🚀 Server running on http://localhost:${port}`)
+    } catch (err) {
+        fastify.log.error(err)
+        process.exit(1)
+    }
+}
+
+start()

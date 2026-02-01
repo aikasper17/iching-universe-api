@@ -1,51 +1,35 @@
-import {PrismaClient, Prisma, Permission} from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client'
 
 const userRepository = (prisma: PrismaClient) => {
-  const prismaUser: PrismaClient['user'] = prisma.user;
-  return Object.assign(prisma.user, {
-    async me(where: Prisma.UserWhereInput) {
-      const user = await prismaUser.findFirst({
-        where,
-        include: {
-          roles: {
-            select: {
-              name: true,
-              permissions: {
+    const prismaUser: PrismaClient['user'] = prisma.user
+    
+    return Object.assign(prisma.user, {
+        async me(where: Prisma.UserWhereInput) {
+            const user = await prismaUser.findFirst({
+                where,
                 select: {
-                  name: true,
-                  action: true,
-                  target: true,
-                },
-              },
-            },
-          },
-        },
-      });
+                    id: true,
+                    email: true,
+                    displayName: true,
+                    avatarUrl: true,
+                    role: true,
+                    subscriptionTier: true,
+                    subscriptionExpiresAt: true,
+                    dailyDivinationCount: true,
+                    dailyDivinationResetAt: true,
+                    creditsBalance: true,
+                    createdAt: true,
+                    updatedAt: true,
+                }
+            })
 
-      if (!user) {
-        return undefined;
-      }
+            if (!user) {
+                return undefined
+            }
 
-      const roles = user.roles.reduce((bag, role) => {
-        const {name, permissions} = role;
-        bag.push({
-          name,
-          permissions,
-        });
-        return bag;
-      }, [] as Array<{
-        name: string,
-        permissions: Partial<Permission>[]
-      }>);
+            return user
+        }
+    })
+}
 
-
-      return {
-        ...user,
-        roles,
-        password: undefined,
-      };
-    },
-  });
-};
-
-export default userRepository;
+export default userRepository
