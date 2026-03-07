@@ -1,6 +1,5 @@
 import { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
-import { prisma } from '../../app.js'
 import { requireAdmin } from '../../middlewares/admin.js'
 import { createAuditLog, extractRequestInfo } from '../../utils/audit.js'
 
@@ -17,12 +16,12 @@ const adConfigSchema = z.object({
 const adminAdsRoutes: FastifyPluginAsync = async (fastify) => {
     // 1. 取得廣告配置
     fastify.get('/config', { preHandler: requireAdmin }, async (request, reply) => {
-        let config = await prisma.adConfig.findFirst({
+        let config = await fastify.prisma.adConfig.findFirst({
             where: { key: 'default' },
         })
 
         if (!config) {
-            config = await prisma.adConfig.create({
+            config = await fastify.prisma.adConfig.create({
                 data: {
                     key: 'default',
                     dailyFreeDivinations: 1,
@@ -62,7 +61,7 @@ const adminAdsRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         // 更新或建立配置
-        await prisma.adConfig.upsert({
+        await fastify.prisma.adConfig.upsert({
             where: { key: 'default' },
             create: {
                 key: 'default',
@@ -73,7 +72,7 @@ const adminAdsRoutes: FastifyPluginAsync = async (fastify) => {
 
         // 記錄審計日誌
         const { ipAddress, userAgent } = extractRequestInfo(request)
-        await createAuditLog({
+        await createAuditLog(fastify, {
             adminId: userId,
             action: 'UPDATE',
             resource: 'ad_config',
@@ -96,7 +95,7 @@ const adminAdsRoutes: FastifyPluginAsync = async (fastify) => {
         const endDate = query.endDate ? new Date(query.endDate) : new Date()
 
         // 總觀看數
-        const totalViews = await prisma.adView.count({
+        const totalViews = await fastify.prisma.adView.count({
             where: {
                 createdAt: {
                     gte: startDate,
@@ -106,7 +105,7 @@ const adminAdsRoutes: FastifyPluginAsync = async (fastify) => {
         })
 
         // 總獎勵數
-        const totalRewards = await prisma.adView.count({
+        const totalRewards = await fastify.prisma.adView.count({
             where: {
                 createdAt: {
                     gte: startDate,
@@ -117,7 +116,7 @@ const adminAdsRoutes: FastifyPluginAsync = async (fastify) => {
         })
 
         // 已驗證數
-        const verifiedViews = await prisma.adView.count({
+        const verifiedViews = await fastify.prisma.adView.count({
             where: {
                 createdAt: {
                     gte: startDate,
@@ -130,7 +129,7 @@ const adminAdsRoutes: FastifyPluginAsync = async (fastify) => {
         const failedViews = totalViews - totalRewards
 
         // Top 用戶
-        const topUsersData = await prisma.adView.groupBy({
+        const topUsersData = await fastify.prisma.adView.groupBy({
             by: ['userId'],
             where: {
                 createdAt: {
@@ -151,7 +150,7 @@ const adminAdsRoutes: FastifyPluginAsync = async (fastify) => {
 
         const topUsers = await Promise.all(
             topUsersData.map(async (item) => {
-                const user = await prisma.user.findUnique({
+                const user = await fastify.prisma.user.findUnique({
                     where: { id: item.userId },
                     select: {
                         id: true,
@@ -160,7 +159,7 @@ const adminAdsRoutes: FastifyPluginAsync = async (fastify) => {
                     },
                 })
 
-                const rewardCount = await prisma.adView.count({
+                const rewardCount = await fastify.prisma.adView.count({
                     where: {
                         userId: item.userId,
                         createdAt: {
@@ -182,7 +181,7 @@ const adminAdsRoutes: FastifyPluginAsync = async (fastify) => {
         )
 
         // 每日統計
-        const dailyViews = await prisma.adView.findMany({
+        const dailyViews = await fastify.prisma.adView.findMany({
             where: {
                 createdAt: {
                     gte: startDate,

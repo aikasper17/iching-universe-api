@@ -1,5 +1,4 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../../app.js'
 import { requireAdmin } from '../../middlewares/admin.js'
 import { TextVersion } from '@prisma/client'
 
@@ -21,17 +20,17 @@ interface UpdateYaoBody {
 const adminHexagramRoutes: FastifyPluginAsync = async (fastify) => {
     // 取得所有卦象列表
     fastify.get('/', { preHandler: requireAdmin }, async () => {
-        const hexagrams = await prisma.hexagram.findMany({
+        const hexagrams = await fastify.prisma.hexagram.findMany({
             orderBy: { number: 'asc' }
         })
 
         // 統計每卦的文本和爻辭數
         const hexagramsWithCounts = await Promise.all(
             hexagrams.map(async (h) => {
-                const textsCount = await prisma.hexagramText.count({
+                const textsCount = await fastify.prisma.hexagramText.count({
                     where: { hexagramId: h.id }
                 })
-                const yaosCount = await prisma.hexagramYao.count({
+                const yaosCount = await fastify.prisma.hexagramYao.count({
                     where: { hexagramId: h.id }
                 })
                 return {
@@ -53,7 +52,7 @@ const adminHexagramRoutes: FastifyPluginAsync = async (fastify) => {
     }, async (request, reply) => {
         const { id } = request.params
 
-        const hexagram = await prisma.hexagram.findUnique({
+        const hexagram = await fastify.prisma.hexagram.findUnique({
             where: { id: parseInt(id) }
         })
 
@@ -64,11 +63,11 @@ const adminHexagramRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const texts = await prisma.hexagramText.findMany({
+        const texts = await fastify.prisma.hexagramText.findMany({
             where: { hexagramId: hexagram.id }
         })
 
-        const yaos = await prisma.hexagramYao.findMany({
+        const yaos = await fastify.prisma.hexagramYao.findMany({
             where: { hexagramId: hexagram.id },
             orderBy: { lineNumber: 'asc' }
         })
@@ -91,7 +90,7 @@ const adminHexagramRoutes: FastifyPluginAsync = async (fastify) => {
             const { id } = request.params
             const { version, judgment, image, commentary, lines } = request.body
 
-            const hexagram = await prisma.hexagram.findUnique({
+            const hexagram = await fastify.prisma.hexagram.findUnique({
                 where: { id: parseInt(id) }
             })
 
@@ -103,7 +102,7 @@ const adminHexagramRoutes: FastifyPluginAsync = async (fastify) => {
             }
 
             // 更新或建立文本
-            const text = await prisma.hexagramText.upsert({
+            const text = await fastify.prisma.hexagramText.upsert({
                 where: {
                     hexagramId_version: {
                         hexagramId: hexagram.id,
@@ -138,7 +137,7 @@ const adminHexagramRoutes: FastifyPluginAsync = async (fastify) => {
             const { id, lineNumber } = request.params
             const { version, text, commentary } = request.body
 
-            const hexagram = await prisma.hexagram.findUnique({
+            const hexagram = await fastify.prisma.hexagram.findUnique({
                 where: { id: parseInt(id) }
             })
 
@@ -149,7 +148,7 @@ const adminHexagramRoutes: FastifyPluginAsync = async (fastify) => {
                 })
             }
 
-            const yao = await prisma.hexagramYao.upsert({
+            const yao = await fastify.prisma.hexagramYao.upsert({
                 where: {
                     hexagramId_lineNumber_version: {
                         hexagramId: hexagram.id,

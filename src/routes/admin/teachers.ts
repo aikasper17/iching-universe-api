@@ -1,5 +1,4 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../../app.js'
 import { requireAdmin } from '../../middlewares/admin.js'
 import { createAuditLog, extractRequestInfo } from '../../utils/audit.js'
 
@@ -14,7 +13,7 @@ const adminTeacherRoutes: FastifyPluginAsync = async (fastify) => {
     fastify.get('/', { preHandler: requireAdmin }, async (request) => {
         const { status } = request.query as { status?: string }
 
-        const teachers = await prisma.teacher.findMany({
+        const teachers = await fastify.prisma.teacher.findMany({
             where: status ? { status: status as any } : undefined,
             include: {
                 user: {
@@ -46,7 +45,7 @@ const adminTeacherRoutes: FastifyPluginAsync = async (fastify) => {
         const { teacherId, status, notes } = request.body
         const adminId = (request.user as any).id
 
-        const teacher = await prisma.teacher.findUnique({
+        const teacher = await fastify.prisma.teacher.findUnique({
             where: { id: teacherId }
         })
 
@@ -57,7 +56,7 @@ const adminTeacherRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const updated = await prisma.teacher.update({
+        const updated = await fastify.prisma.teacher.update({
             where: { id: teacherId },
             data: {
                 status,
@@ -67,7 +66,7 @@ const adminTeacherRoutes: FastifyPluginAsync = async (fastify) => {
 
         // 更新 User role
         if (status === 'ACTIVE') {
-            await prisma.user.update({
+            await fastify.prisma.user.update({
                 where: { id: teacher.userId },
                 data: { role: 'TEACHER' }
             })
@@ -75,7 +74,7 @@ const adminTeacherRoutes: FastifyPluginAsync = async (fastify) => {
 
         // 記錄操作日誌
         const { ipAddress, userAgent } = extractRequestInfo(request)
-        await createAuditLog({
+        await createAuditLog(fastify, {
             adminId,
             action: status === 'ACTIVE' ? 'APPROVE' : 'REJECT',
             resource: 'teacher',
@@ -103,7 +102,7 @@ const adminTeacherRoutes: FastifyPluginAsync = async (fastify) => {
             const { teacherId, action } = request.body
             const adminId = (request.user as any).id
 
-            const teacher = await prisma.teacher.findUnique({
+            const teacher = await fastify.prisma.teacher.findUnique({
                 where: { id: teacherId }
             })
 
@@ -116,14 +115,14 @@ const adminTeacherRoutes: FastifyPluginAsync = async (fastify) => {
 
             const newStatus = action === 'SUSPEND' ? 'SUSPENDED' : 'ACTIVE'
 
-            const updated = await prisma.teacher.update({
+            const updated = await fastify.prisma.teacher.update({
                 where: { id: teacherId },
                 data: { status: newStatus }
             })
 
             // 記錄操作日誌
             const { ipAddress, userAgent } = extractRequestInfo(request)
-            await createAuditLog({
+            await createAuditLog(fastify, {
                 adminId,
                 action: action === 'SUSPEND' ? 'SUSPEND' : 'ACTIVATE',
                 resource: 'teacher',
@@ -151,7 +150,7 @@ const adminTeacherRoutes: FastifyPluginAsync = async (fastify) => {
             const { certificationId, verified } = request.body
             const adminId = (request.user as any).id
 
-            const oldCert = await prisma.teacherCertification.findUnique({
+            const oldCert = await fastify.prisma.teacherCertification.findUnique({
                 where: { id: certificationId }
             })
 
@@ -162,7 +161,7 @@ const adminTeacherRoutes: FastifyPluginAsync = async (fastify) => {
                 })
             }
 
-            const cert = await prisma.teacherCertification.update({
+            const cert = await fastify.prisma.teacherCertification.update({
                 where: { id: certificationId },
                 data: {
                     verified,
@@ -172,7 +171,7 @@ const adminTeacherRoutes: FastifyPluginAsync = async (fastify) => {
 
             // 記錄操作日誌
             const { ipAddress, userAgent } = extractRequestInfo(request)
-            await createAuditLog({
+            await createAuditLog(fastify, {
                 adminId,
                 action: 'VERIFY',
                 resource: 'certification',

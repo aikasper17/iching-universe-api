@@ -1,10 +1,9 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../app.js'
 
 const creditRoutes: FastifyPluginAsync = async (fastify) => {
     // 取得點數包列表
     fastify.get('/packages', async () => {
-        const packages = await prisma.creditPackage.findMany({
+        const packages = await fastify.prisma.creditPackage.findMany({
             where: { isActive: true },
             orderBy: { sortOrder: 'asc' }
         })
@@ -28,7 +27,7 @@ const creditRoutes: FastifyPluginAsync = async (fastify) => {
         const userId = (request.user as any).id
         const { packageId } = request.body
 
-        const pkg = await prisma.creditPackage.findUnique({
+        const pkg = await fastify.prisma.creditPackage.findUnique({
             where: { id: packageId }
         })
 
@@ -39,7 +38,7 @@ const creditRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const user = await prisma.user.findUnique({
+        const user = await fastify.prisma.user.findUnique({
             where: { id: userId }
         })
 
@@ -54,15 +53,15 @@ const creditRoutes: FastifyPluginAsync = async (fastify) => {
         const newBalance = user.creditsBalance + totalCredits
 
         // Transaction: 更新餘額 + 記錄交易
-        const [updatedUser, transaction] = await prisma.$transaction([
-            prisma.user.update({
+        const [updatedUser, transaction] = await fastify.prisma.$transaction([
+            fastify.prisma.user.update({
                 where: { id: userId },
                 data: {
                     creditsBalance: newBalance,
                     totalCreditsPurchased: user.totalCreditsPurchased + pkg.credits
                 }
             }),
-            prisma.creditTransaction.create({
+            fastify.prisma.creditTransaction.create({
                 data: {
                     userId,
                     type: 'PURCHASE',
@@ -97,7 +96,7 @@ const creditRoutes: FastifyPluginAsync = async (fastify) => {
     }, async (request) => {
         const userId = (request.user as any).id
 
-        const user = await prisma.user.findUnique({
+        const user = await fastify.prisma.user.findUnique({
             where: { id: userId },
             select: {
                 creditsBalance: true,
@@ -123,7 +122,7 @@ const creditRoutes: FastifyPluginAsync = async (fastify) => {
     }, async (request) => {
         const userId = (request.user as any).id
 
-        const transactions = await prisma.creditTransaction.findMany({
+        const transactions = await fastify.prisma.creditTransaction.findMany({
             where: { userId },
             orderBy: { createdAt: 'desc' },
             take: 50

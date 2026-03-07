@@ -1,5 +1,4 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../../app.js'
 import { requireAdmin } from '../../middlewares/admin.js'
 
 const adminAuditRoutes: FastifyPluginAsync = async (fastify) => {
@@ -39,7 +38,7 @@ const adminAuditRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         const [logs, total] = await Promise.all([
-            prisma.auditLog.findMany({
+            fastify.prisma.auditLog.findMany({
                 where,
                 skip,
                 take,
@@ -54,7 +53,7 @@ const adminAuditRoutes: FastifyPluginAsync = async (fastify) => {
                 },
                 orderBy: { createdAt: 'desc' }
             }),
-            prisma.auditLog.count({ where })
+            fastify.prisma.auditLog.count({ where })
         ])
 
         return {
@@ -81,7 +80,7 @@ const adminAuditRoutes: FastifyPluginAsync = async (fastify) => {
         const daysAgo = new Date()
         daysAgo.setDate(daysAgo.getDate() - parseInt(days))
 
-        const logs = await prisma.auditLog.findMany({
+        const logs = await fastify.prisma.auditLog.findMany({
             where: {
                 adminId,
                 createdAt: { gte: daysAgo }
@@ -118,7 +117,7 @@ const adminAuditRoutes: FastifyPluginAsync = async (fastify) => {
         async (request) => {
             const { resource, resourceId } = request.params
 
-            const logs = await prisma.auditLog.findMany({
+            const logs = await fastify.prisma.auditLog.findMany({
                 where: {
                     resource,
                     resourceId
@@ -147,7 +146,7 @@ const adminAuditRoutes: FastifyPluginAsync = async (fastify) => {
         const daysAgo = new Date()
         daysAgo.setDate(daysAgo.getDate() - parseInt(days))
 
-        const logs = await prisma.auditLog.findMany({
+        const logs = await fastify.prisma.auditLog.findMany({
             where: {
                 createdAt: { gte: daysAgo }
             },
@@ -179,7 +178,7 @@ const adminAuditRoutes: FastifyPluginAsync = async (fastify) => {
 
         // 取得管理員資訊
         const adminIds = Object.keys(stats.byAdmin)
-        const admins = await prisma.user.findMany({
+        const admins = await fastify.prisma.user.findMany({
             where: { id: { in: adminIds } },
             select: { id: true, email: true, displayName: true }
         })

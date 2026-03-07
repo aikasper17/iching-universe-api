@@ -1,53 +1,62 @@
-import Fastify from 'fastify'
-import { PrismaClient } from '@prisma/client'
+import AutoLoad, { AutoloadPluginOptions } from '@fastify/autoload';
+import { FastifyPluginAsync } from 'fastify';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import Ajv from 'ajv';
+import addFormats from 'ajv-formats';
+import adminRoutes from './routes/admin/index.js';
 
-const fastify = Fastify({
-    logger: {
-        level: process.env.LOG_LEVEL || 'info'
-    }
-})
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-// Prisma instance
-export const prisma = new PrismaClient()
+export type AppOptions = {} & Partial<AutoloadPluginOptions>;
 
-// Plugins
-fastify.register(import('@fastify/cors'), {
-    origin: true
-})
+const app: FastifyPluginAsync<AppOptions> = async (
+    fastify,
+    opts,
+): Promise<void> => {
+    // Setup custom validator compiler with isFileType keyword
+    const ajv = new Ajv({
+        removeAdditional: true,
+        useDefaults: true,
+        coerceTypes: true,
+        allErrors: false,
+    });
 
-fastify.register(import('@fastify/jwt'), {
-    secret: process.env.JWT_SECRET || 'change-me-in-production'
-})
+    // Add format support (email, uri, date-time, etc.)
+    addFormats(ajv);
 
-// Health check
-fastify.get('/health', async () => {
-    return { status: 'ok', timestamp: new Date().toISOString() }
-})
+    // Add custom keyword for file type validation
+    ajv.addKeyword({
+        keyword: 'isFileType',
+        schemaType: 'boolean',
+        compile: (schema: any, parent: any) => {
+            if (schema) {
+                parent.type = 'file';
+            }
+            return () => true;
+        },
+    });
 
-// Routes
-fastify.register(import('./routes/auth.js'), { prefix: '/api/auth' })
-fastify.register(import('./routes/hexagram.js'), { prefix: '/api/hexagram' })
-fastify.register(import('./routes/divination.js'), { prefix: '/api/divination' })
-fastify.register(import('./routes/stroke.js'), { prefix: '/api/stroke' })
-fastify.register(import('./routes/subscriptions.js'), { prefix: '/api/subscriptions' })
-fastify.register(import('./routes/credits.js'), { prefix: '/api/credits' })
-fastify.register(import('./routes/teachers.js'), { prefix: '/api/teachers' })
-fastify.register(import('./routes/appointments.js'), { prefix: '/api/appointments' })
-fastify.register(import('./routes/ads.js'), { prefix: '/api/ads' })
+    fastify.setValidatorCompiler(({ schema }) => {
+        return ajv.compile(schema);
+    });
 
-// Admin Routes
-fastify.register(import('./routes/admin/index.js'), { prefix: '/api/admin' })
+    // 自動載入 plugins
+    void fastify.register(AutoLoad, {
+        dir: path.join(__dirname, 'plugins'),
+        options: opts,
+    });
 
-// Start server
-const start = async () => {
-    try {
-        const port = Number(process.env.PORT) || 3000
-        await fastify.listen({ port, host: '0.0.0.0' })
-        console.log(`🚀 Server running on http://localhost:${port}`)
-    } catch (err) {
-        fastify.log.error(err)
-        process.exit(1)
-    }
-}
+    // 自動載入 routes（排除 admin）
+    void fastify.register(AutoLoad, {
+        dir: path.join(__dirname, 'routes'),
+        options: opts,
+        ignorePattern: /admin/,
+    });
 
-start()
+    // 手動註冊 admin routes
+    void fastify.register(adminRoutes, { prefix: '/admin' });
+};
+
+export default app;

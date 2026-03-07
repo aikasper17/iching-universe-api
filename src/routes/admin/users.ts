@@ -1,5 +1,4 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../../app.js'
 import { requireAdmin } from '../../middlewares/admin.js'
 import { createAuditLog, extractRequestInfo, getChanges } from '../../utils/audit.js'
 
@@ -35,7 +34,7 @@ const adminUserRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         const [users, total] = await Promise.all([
-            prisma.user.findMany({
+            fastify.prisma.user.findMany({
                 where,
                 skip,
                 take,
@@ -56,7 +55,7 @@ const adminUserRoutes: FastifyPluginAsync = async (fastify) => {
                 },
                 orderBy: { createdAt: 'desc' }
             }),
-            prisma.user.count({ where })
+            fastify.prisma.user.count({ where })
         ])
 
         return {
@@ -79,7 +78,7 @@ const adminUserRoutes: FastifyPluginAsync = async (fastify) => {
     }, async (request, reply) => {
         const { id } = request.params
 
-        const user = await prisma.user.findUnique({
+        const user = await fastify.prisma.user.findUnique({
             where: { id },
             include: {
                 divinations: {
@@ -119,7 +118,7 @@ const adminUserRoutes: FastifyPluginAsync = async (fastify) => {
         const { userId, role, subscriptionTier, creditsBalance } = request.body
         const adminId = (request.user as any).id
 
-        const oldUser = await prisma.user.findUnique({
+        const oldUser = await fastify.prisma.user.findUnique({
             where: { id: userId }
         })
 
@@ -135,7 +134,7 @@ const adminUserRoutes: FastifyPluginAsync = async (fastify) => {
         if (subscriptionTier) updateData.subscriptionTier = subscriptionTier
         if (creditsBalance !== undefined) updateData.creditsBalance = creditsBalance
 
-        const updated = await prisma.user.update({
+        const updated = await fastify.prisma.user.update({
             where: { id: userId },
             data: updateData
         })
@@ -144,7 +143,7 @@ const adminUserRoutes: FastifyPluginAsync = async (fastify) => {
         const { ipAddress, userAgent } = extractRequestInfo(request)
         const changes = getChanges(oldUser, updated)
 
-        await createAuditLog({
+        await createAuditLog(fastify, {
             adminId,
             action: 'UPDATE',
             resource: 'user',
@@ -165,7 +164,7 @@ const adminUserRoutes: FastifyPluginAsync = async (fastify) => {
             const { userId, amount, description } = request.body
             const adminId = (request.user as any).id
 
-            const user = await prisma.user.findUnique({
+            const user = await fastify.prisma.user.findUnique({
                 where: { id: userId }
             })
 
@@ -185,12 +184,12 @@ const adminUserRoutes: FastifyPluginAsync = async (fastify) => {
                 })
             }
 
-            const [updatedUser, transaction] = await prisma.$transaction([
-                prisma.user.update({
+            const [updatedUser, transaction] = await fastify.prisma.$transaction([
+                fastify.prisma.user.update({
                     where: { id: userId },
                     data: { creditsBalance: newBalance }
                 }),
-                prisma.creditTransaction.create({
+                fastify.prisma.creditTransaction.create({
                     data: {
                         userId,
                         type: 'ADMIN',
@@ -203,7 +202,7 @@ const adminUserRoutes: FastifyPluginAsync = async (fastify) => {
 
             // 記錄操作日誌
             const { ipAddress, userAgent } = extractRequestInfo(request)
-            await createAuditLog({
+            await createAuditLog(fastify, {
                 adminId,
                 action: 'ADJUST_CREDITS',
                 resource: 'user',

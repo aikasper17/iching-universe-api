@@ -1,10 +1,9 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../app.js'
 
 const hexagramRoutes: FastifyPluginAsync = async (fastify) => {
     // 取得所有卦象列表
     fastify.get('/', async () => {
-        const hexagrams = await prisma.hexagram.findMany({
+        const hexagrams = await fastify.prisma.hexagram.findMany({
             orderBy: { number: 'asc' }
         })
 
@@ -18,7 +17,7 @@ const hexagramRoutes: FastifyPluginAsync = async (fastify) => {
     fastify.get<{ Params: { id: string } }>('/:id', async (request, reply) => {
         const hexagramId = parseInt(request.params.id)
 
-        const hexagram = await prisma.hexagram.findUnique({
+        const hexagram = await fastify.prisma.hexagram.findUnique({
             where: { id: hexagramId }
         })
 
@@ -30,12 +29,12 @@ const hexagramRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         // 取得卦詞
-        const texts = await prisma.hexagramText.findMany({
+        const texts = await fastify.prisma.hexagramText.findMany({
             where: { hexagramId }
         })
 
         // 取得爻辭
-        const yaos = await prisma.hexagramYao.findMany({
+        const yaos = await fastify.prisma.hexagramYao.findMany({
             where: { hexagramId },
             orderBy: { lineNumber: 'asc' }
         })
@@ -53,7 +52,7 @@ const hexagramRoutes: FastifyPluginAsync = async (fastify) => {
     // 隨機取得一卦
     fastify.get('/random', async () => {
         const randomNumber = Math.floor(Math.random() * 64) + 1
-        const hexagram = await prisma.hexagram.findFirst({
+        const hexagram = await fastify.prisma.hexagram.findFirst({
             where: { number: randomNumber }
         })
 
@@ -64,11 +63,11 @@ const hexagramRoutes: FastifyPluginAsync = async (fastify) => {
             }
         }
 
-        const texts = await prisma.hexagramText.findMany({
+        const texts = await fastify.prisma.hexagramText.findMany({
             where: { hexagramId: hexagram.id }
         })
 
-        const yaos = await prisma.hexagramYao.findMany({
+        const yaos = await fastify.prisma.hexagramYao.findMany({
             where: { hexagramId: hexagram.id },
             orderBy: { lineNumber: 'asc' }
         })

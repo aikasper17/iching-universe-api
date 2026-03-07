@@ -1,10 +1,9 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../app.js'
 
 const subscriptionRoutes: FastifyPluginAsync = async (fastify) => {
     // 取得所有訂閱方案
     fastify.get('/plans', async () => {
-        const plans = await prisma.subscriptionPlan.findMany({
+        const plans = await fastify.prisma.subscriptionPlan.findMany({
             where: { isActive: true },
             orderBy: { sortOrder: 'asc' }
         })
@@ -28,7 +27,7 @@ const subscriptionRoutes: FastifyPluginAsync = async (fastify) => {
         const userId = (request.user as any).id
         const { planId } = request.body
 
-        const plan = await prisma.subscriptionPlan.findUnique({
+        const plan = await fastify.prisma.subscriptionPlan.findUnique({
             where: { id: planId }
         })
 
@@ -40,7 +39,7 @@ const subscriptionRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         // 檢查是否已有有效訂閱
-        const existingSubscription = await prisma.userSubscription.findFirst({
+        const existingSubscription = await fastify.prisma.userSubscription.findFirst({
             where: {
                 userId,
                 status: 'ACTIVE',
@@ -59,7 +58,7 @@ const subscriptionRoutes: FastifyPluginAsync = async (fastify) => {
         const expiresAt = new Date(now.getTime() + plan.duration * 24 * 60 * 60 * 1000)
 
         // 建立訂閱
-        const subscription = await prisma.userSubscription.create({
+        const subscription = await fastify.prisma.userSubscription.create({
             data: {
                 userId,
                 planId,
@@ -71,7 +70,7 @@ const subscriptionRoutes: FastifyPluginAsync = async (fastify) => {
         })
 
         // 更新使用者訂閱層級
-        await prisma.user.update({
+        await fastify.prisma.user.update({
             where: { id: userId },
             data: {
                 subscriptionTier: plan.tier,
@@ -97,7 +96,7 @@ const subscriptionRoutes: FastifyPluginAsync = async (fastify) => {
     }, async (request) => {
         const userId = (request.user as any).id
 
-        const subscriptions = await prisma.userSubscription.findMany({
+        const subscriptions = await fastify.prisma.userSubscription.findMany({
             where: { userId },
             include: { plan: true },
             orderBy: { createdAt: 'desc' }
@@ -122,7 +121,7 @@ const subscriptionRoutes: FastifyPluginAsync = async (fastify) => {
         const userId = (request.user as any).id
         const { subscriptionId } = request.body
 
-        const subscription = await prisma.userSubscription.findUnique({
+        const subscription = await fastify.prisma.userSubscription.findUnique({
             where: { id: subscriptionId }
         })
 
@@ -133,7 +132,7 @@ const subscriptionRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        await prisma.userSubscription.update({
+        await fastify.prisma.userSubscription.update({
             where: { id: subscriptionId },
             data: {
                 status: 'CANCELLED',

@@ -1,4 +1,4 @@
-import { prisma } from '../app.js'
+import { FastifyInstance } from 'fastify'
 
 interface AuditLogData {
     adminId: string
@@ -14,16 +14,16 @@ interface AuditLogData {
 /**
  * 建立操作日誌
  */
-export async function createAuditLog(data: AuditLogData) {
+export async function createAuditLog(fastify: FastifyInstance, data: AuditLogData) {
     try {
-        const log = await prisma.auditLog.create({
+        const log = await fastify.prisma.auditLog.create({
             data: {
                 adminId: data.adminId,
                 action: data.action,
                 resource: data.resource,
                 resourceId: data.resourceId,
-                changes: data.changes || undefined, // 使用 undefined 而不是 null
-                metadata: data.metadata || undefined, // 使用 undefined 而不是 null
+                changes: data.changes || undefined,
+                metadata: data.metadata || undefined,
                 ipAddress: data.ipAddress,
                 userAgent: data.userAgent
             }
@@ -32,7 +32,6 @@ export async function createAuditLog(data: AuditLogData) {
         return log
     } catch (err) {
         console.error('[Audit] Failed to create audit log:', err)
-        // 不要 throw，避免影響主流程
     }
 }
 
@@ -60,12 +59,9 @@ export function extractRequestInfo(request: any) {
 export function getChanges(oldData: any, updateData: any) {
     const changes: any = {}
 
-    // 只比較 updateData 中存在的欄位
     for (const key in updateData) {
-        // 跳過 undefined
         if (updateData[key] === undefined) continue
 
-        // 比較值是否不同
         if (JSON.stringify(oldData[key]) !== JSON.stringify(updateData[key])) {
             changes[key] = {
                 old: oldData[key],

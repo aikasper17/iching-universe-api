@@ -1,5 +1,4 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../app.js'
 import bcrypt from 'bcrypt'
 
 interface RegisterBody {
@@ -19,7 +18,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
         const { email, password, displayName } = request.body
 
         // 檢查 email 是否已存在
-        const existing = await prisma.user.findUnique({ where: { email } })
+        const existing = await fastify.prisma.user.findUnique({ where: { email } })
         if (existing) {
             return reply.status(400).send({
                 success: false,
@@ -31,7 +30,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
         const passwordHash = await bcrypt.hash(password, 12)
 
         // 建立使用者
-        const user = await prisma.user.create({
+        const user = await fastify.prisma.user.create({
             data: {
                 email,
                 passwordHash,
@@ -65,7 +64,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     fastify.post<{ Body: LoginBody }>('/login', async (request, reply) => {
         const { email, password } = request.body
 
-        const user = await prisma.user.findUnique({ where: { email } })
+        const user = await fastify.prisma.user.findUnique({ where: { email } })
         if (!user) {
             return reply.status(401).send({
                 success: false,
@@ -115,7 +114,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
             }
         }
     }, async (request) => {
-        const user = await prisma.user.findUnique({
+        const user = await fastify.prisma.user.findUnique({
             where: { id: (request.user as any).id }
         })
 

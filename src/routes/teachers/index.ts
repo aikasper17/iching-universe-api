@@ -1,5 +1,4 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../app.js'
 
 interface ApplyTeacherBody {
     displayName: string
@@ -28,7 +27,7 @@ const teacherRoutes: FastifyPluginAsync = async (fastify) => {
         const { displayName, title, bio, specialties, experience, hourlyRate } = request.body
 
         // 檢查是否已申請
-        const existing = await prisma.teacher.findUnique({
+        const existing = await fastify.prisma.teacher.findUnique({
             where: { userId }
         })
 
@@ -39,7 +38,7 @@ const teacherRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const teacher = await prisma.teacher.create({
+        const teacher = await fastify.prisma.teacher.create({
             data: {
                 userId,
                 displayName,
@@ -59,7 +58,7 @@ const teacherRoutes: FastifyPluginAsync = async (fastify) => {
     fastify.get('/', async (request) => {
         const { status = 'ACTIVE' } = request.query as { status?: string }
 
-        const teachers = await prisma.teacher.findMany({
+        const teachers = await fastify.prisma.teacher.findMany({
             where: { status: status as any },
             include: {
                 user: {
@@ -80,7 +79,7 @@ const teacherRoutes: FastifyPluginAsync = async (fastify) => {
     fastify.get<{ Params: { id: string } }>('/:id', async (request, reply) => {
         const { id } = request.params
 
-        const teacher = await prisma.teacher.findUnique({
+        const teacher = await fastify.prisma.teacher.findUnique({
             where: { id },
             include: {
                 user: {
@@ -135,7 +134,7 @@ const teacherRoutes: FastifyPluginAsync = async (fastify) => {
     }, async (request, reply) => {
         const userId = (request.user as any).id
 
-        const teacher = await prisma.teacher.findUnique({
+        const teacher = await fastify.prisma.teacher.findUnique({
             where: { userId },
             include: {
                 certifications: true

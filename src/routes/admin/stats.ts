@@ -1,5 +1,4 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../../app.js'
 import { requireAdmin } from '../../middlewares/admin.js'
 
 const adminStatsRoutes: FastifyPluginAsync = async (fastify) => {
@@ -14,19 +13,19 @@ const adminStatsRoutes: FastifyPluginAsync = async (fastify) => {
             totalRevenue
         ] = await Promise.all([
             // 總用戶數
-            prisma.user.count(),
+            fastify.prisma.user.count(),
             
             // 總老師數（已認證）
-            prisma.teacher.count({ where: { status: 'ACTIVE' } }),
+            fastify.prisma.teacher.count({ where: { status: 'ACTIVE' } }),
             
             // 總起卦次數
-            prisma.divination.count(),
+            fastify.prisma.divination.count(),
             
             // 總預約數
-            prisma.appointment.count(),
+            fastify.prisma.appointment.count(),
             
             // 有效訂閱數
-            prisma.userSubscription.count({
+            fastify.prisma.userSubscription.count({
                 where: {
                     status: 'ACTIVE',
                     expiresAt: { gte: new Date() }
@@ -34,7 +33,7 @@ const adminStatsRoutes: FastifyPluginAsync = async (fastify) => {
             }),
             
             // 總收入（已完成付款）
-            prisma.payment.aggregate({
+            fastify.prisma.payment.aggregate({
                 where: { status: 'COMPLETED' },
                 _sum: { amount: true }
             })
@@ -44,7 +43,7 @@ const adminStatsRoutes: FastifyPluginAsync = async (fastify) => {
         const sevenDaysAgo = new Date()
         sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
 
-        const newUsers = await prisma.user.count({
+        const newUsers = await fastify.prisma.user.count({
             where: {
                 createdAt: { gte: sevenDaysAgo }
             }
@@ -54,7 +53,7 @@ const adminStatsRoutes: FastifyPluginAsync = async (fastify) => {
         const thirtyDaysAgo = new Date()
         thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
 
-        const recentDivinations = await prisma.divination.count({
+        const recentDivinations = await fastify.prisma.divination.count({
             where: {
                 createdAt: { gte: thirtyDaysAgo }
             }
@@ -86,7 +85,7 @@ const adminStatsRoutes: FastifyPluginAsync = async (fastify) => {
         const daysAgo = new Date()
         daysAgo.setDate(daysAgo.getDate() - parseInt(days))
 
-        const users = await prisma.user.findMany({
+        const users = await fastify.prisma.user.findMany({
             where: {
                 createdAt: { gte: daysAgo }
             },
@@ -107,14 +106,14 @@ const adminStatsRoutes: FastifyPluginAsync = async (fastify) => {
 
     // 起卦方法統計
     fastify.get('/divinations/methods', { preHandler: requireAdmin }, async () => {
-        const methods = await prisma.divination.groupBy({
+        const methods = await fastify.prisma.divination.groupBy({
             by: ['methodId'],
             _count: true
         })
 
         const methodsWithNames = await Promise.all(
             methods.map(async (m) => {
-                const method = await prisma.divinationMethod.findUnique({
+                const method = await fastify.prisma.divinationMethod.findUnique({
                     where: { id: m.methodId }
                 })
                 return {
@@ -134,7 +133,7 @@ const adminStatsRoutes: FastifyPluginAsync = async (fastify) => {
         const monthsAgo = new Date()
         monthsAgo.setMonth(monthsAgo.getMonth() - parseInt(months))
 
-        const payments = await prisma.payment.findMany({
+        const payments = await fastify.prisma.payment.findMany({
             where: {
                 status: 'COMPLETED',
                 completedAt: { gte: monthsAgo }
@@ -159,7 +158,7 @@ const adminStatsRoutes: FastifyPluginAsync = async (fastify) => {
 
     // 老師排行榜（按評分）
     fastify.get('/teachers/ranking', { preHandler: requireAdmin }, async () => {
-        const teachers = await prisma.teacher.findMany({
+        const teachers = await fastify.prisma.teacher.findMany({
             where: { status: 'ACTIVE' },
             select: {
                 id: true,

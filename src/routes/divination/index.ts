@@ -1,7 +1,6 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../app.js'
-import { coinDivination, numberDivination, strokeDivination, yarrowDivination } from '../utils/divination.js'
-import { generateTraditionalInterpretation } from '../utils/interpretation.js'
+import { coinDivination, numberDivination, strokeDivination, yarrowDivination } from '../../utils/divination.js'
+import { generateTraditionalInterpretation } from '../../utils/interpretation.js'
 
 interface DivinationBody {
     methodId?: string
@@ -29,7 +28,7 @@ const divinationRoutes: FastifyPluginAsync = async (fastify) => {
         const userId = (request.user as any).id
         const { question, method = 'coin', num1, num2, text } = request.body
 
-        const user = await prisma.user.findUnique({ where: { id: userId } })
+        const user = await fastify.prisma.user.findUnique({ where: { id: userId } })
         if (!user) {
             return reply.status(404).send({
                 success: false,
@@ -42,7 +41,7 @@ const divinationRoutes: FastifyPluginAsync = async (fastify) => {
         const resetTime = new Date(user.dailyDivinationResetAt)
         
         if (now.getTime() - resetTime.getTime() > 24 * 60 * 60 * 1000) {
-            await prisma.user.update({
+            await fastify.prisma.user.update({
                 where: { id: userId },
                 data: {
                     dailyDivinationCount: 0,
@@ -100,7 +99,7 @@ const divinationRoutes: FastifyPluginAsync = async (fastify) => {
             const characters = text.trim().split('')
             const strokesData = await Promise.all(
                 characters.map(async (char) => {
-                    const stroke = await prisma.kangxiStroke.findUnique({
+                    const stroke = await fastify.prisma.kangxiStroke.findUnique({
                         where: { character: char }
                     })
                     if (!stroke) {
@@ -125,12 +124,12 @@ const divinationRoutes: FastifyPluginAsync = async (fastify) => {
             methodName = '金錢卦'
         }
 
-        let divinationMethod = await prisma.divinationMethod.findFirst({
+        let divinationMethod = await fastify.prisma.divinationMethod.findFirst({
             where: { algorithm }
         })
 
         if (!divinationMethod) {
-            divinationMethod = await prisma.divinationMethod.create({
+            divinationMethod = await fastify.prisma.divinationMethod.create({
                 data: {
                     nameZh: methodName,
                     nameQuark: 
@@ -154,7 +153,7 @@ const divinationRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const divination = await prisma.divination.create({
+        const divination = await fastify.prisma.divination.create({
             data: {
                 userId,
                 methodId: divinationMethod.id,
@@ -171,7 +170,7 @@ const divinationRoutes: FastifyPluginAsync = async (fastify) => {
         })
 
         if (unlockedBy === 'FREE') {
-            await prisma.user.update({
+            await fastify.prisma.user.update({
                 where: { id: userId },
                 data: {
                     dailyDivinationCount: user.dailyDivinationCount + 1
@@ -179,15 +178,15 @@ const divinationRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const hexagram = await prisma.hexagram.findUnique({
+        const hexagram = await fastify.prisma.hexagram.findUnique({
             where: { id: result.hexagramId }
         })
 
-        const texts = await prisma.hexagramText.findMany({
+        const texts = await fastify.prisma.hexagramText.findMany({
             where: { hexagramId: result.hexagramId }
         })
 
-        const yaos = await prisma.hexagramYao.findMany({
+        const yaos = await fastify.prisma.hexagramYao.findMany({
             where: { hexagramId: result.hexagramId },
             orderBy: { lineNumber: 'asc' }
         })
@@ -238,7 +237,7 @@ const divinationRoutes: FastifyPluginAsync = async (fastify) => {
     }, async (request) => {
         const userId = (request.user as any).id
 
-        const divinations = await prisma.divination.findMany({
+        const divinations = await fastify.prisma.divination.findMany({
             where: { userId },
             orderBy: { createdAt: 'desc' },
             take: 20
@@ -246,7 +245,7 @@ const divinationRoutes: FastifyPluginAsync = async (fastify) => {
 
         const divinationsWithHexagrams = await Promise.all(
             divinations.map(async (div) => {
-                const hexagram = await prisma.hexagram.findUnique({
+                const hexagram = await fastify.prisma.hexagram.findUnique({
                     where: { id: div.hexagramId }
                 })
                 return {
@@ -278,7 +277,7 @@ const divinationRoutes: FastifyPluginAsync = async (fastify) => {
         const divinationId = request.params.id
         const userId = (request.user as any).id
 
-        const divination = await prisma.divination.findUnique({
+        const divination = await fastify.prisma.divination.findUnique({
             where: { id: divinationId }
         })
 
@@ -296,15 +295,15 @@ const divinationRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const hexagram = await prisma.hexagram.findUnique({
+        const hexagram = await fastify.prisma.hexagram.findUnique({
             where: { id: divination.hexagramId }
         })
 
-        const texts = await prisma.hexagramText.findMany({
+        const texts = await fastify.prisma.hexagramText.findMany({
             where: { hexagramId: divination.hexagramId }
         })
 
-        const yaos = await prisma.hexagramYao.findMany({
+        const yaos = await fastify.prisma.hexagramYao.findMany({
             where: { hexagramId: divination.hexagramId },
             orderBy: { lineNumber: 'asc' }
         })

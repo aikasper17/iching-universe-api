@@ -46,12 +46,12 @@ export default fp(async fastify => {
 
                 'DATABASE_URL',
 
-                'AWS_REGION',
-                'AWS_ACCESS_KEY_ID',
-                'AWS_SECRET_ACCESS_KEY',
+                
+                
+                
 
-                'AWS_SNS_TOPIC_EMAIL',
-                'AWS_SNS_TOPIC_PUSH',
+                
+                
             ],
             properties: {
                 APP_ENV: {

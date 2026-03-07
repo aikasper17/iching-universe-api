@@ -1,5 +1,4 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../../app.js'
 import { requireAdmin } from '../../middlewares/admin.js'
 import { createAuditLog, extractRequestInfo, getChanges } from '../../utils/audit.js'
 
@@ -17,7 +16,7 @@ interface PackageBody {
 const adminPackageRoutes: FastifyPluginAsync = async (fastify) => {
     // 取得所有點數包（含停用）
     fastify.get('/', { preHandler: requireAdmin }, async () => {
-        const packages = await prisma.creditPackage.findMany({
+        const packages = await fastify.prisma.creditPackage.findMany({
             orderBy: { sortOrder: 'asc' }
         })
 
@@ -31,7 +30,7 @@ const adminPackageRoutes: FastifyPluginAsync = async (fastify) => {
         const body = request.body
         const adminId = (request.user as any).id
 
-        const pkg = await prisma.creditPackage.create({
+        const pkg = await fastify.prisma.creditPackage.create({
             data: {
                 ...body,
                 bonus: body.bonus ?? 0,
@@ -42,7 +41,7 @@ const adminPackageRoutes: FastifyPluginAsync = async (fastify) => {
 
         // 記錄操作日誌
         const { ipAddress, userAgent } = extractRequestInfo(request)
-        await createAuditLog({
+        await createAuditLog(fastify, {
             adminId,
             action: 'CREATE',
             resource: 'credit_package',
@@ -64,7 +63,7 @@ const adminPackageRoutes: FastifyPluginAsync = async (fastify) => {
             const body = request.body
             const adminId = (request.user as any).id
 
-            const oldPkg = await prisma.creditPackage.findUnique({
+            const oldPkg = await fastify.prisma.creditPackage.findUnique({
                 where: { id }
             })
 
@@ -75,7 +74,7 @@ const adminPackageRoutes: FastifyPluginAsync = async (fastify) => {
                 })
             }
 
-            const updated = await prisma.creditPackage.update({
+            const updated = await fastify.prisma.creditPackage.update({
                 where: { id },
                 data: body
             })
@@ -84,7 +83,7 @@ const adminPackageRoutes: FastifyPluginAsync = async (fastify) => {
             const { ipAddress, userAgent } = extractRequestInfo(request)
             const changes = getChanges(oldPkg, updated)
 
-            await createAuditLog({
+            await createAuditLog(fastify, {
                 adminId,
                 action: 'UPDATE',
                 resource: 'credit_package',
@@ -105,7 +104,7 @@ const adminPackageRoutes: FastifyPluginAsync = async (fastify) => {
         const { id } = request.params
         const adminId = (request.user as any).id
 
-        const pkg = await prisma.creditPackage.findUnique({
+        const pkg = await fastify.prisma.creditPackage.findUnique({
             where: { id }
         })
 
@@ -116,14 +115,14 @@ const adminPackageRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const updated = await prisma.creditPackage.update({
+        const updated = await fastify.prisma.creditPackage.update({
             where: { id },
             data: { isActive: false }
         })
 
         // 記錄操作日誌
         const { ipAddress, userAgent } = extractRequestInfo(request)
-        await createAuditLog({
+        await createAuditLog(fastify, {
             adminId,
             action: 'DELETE',
             resource: 'credit_package',

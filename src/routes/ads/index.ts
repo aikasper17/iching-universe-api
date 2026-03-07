@@ -10,7 +10,6 @@ const unlockByAdSchema = z.object({
 });
 
 const adsRoutes: FastifyPluginAsync = async (fastify) => {
-    const { prisma } = fastify;
 
     // 1. 檢查廣告可用性
     fastify.get('/availability', {
@@ -32,7 +31,7 @@ const adsRoutes: FastifyPluginAsync = async (fastify) => {
             const userId = (request.user as any).id;
 
             // 取得廣告配置
-            const adConfig = await prisma.adConfig.findFirst({
+            const adConfig = await fastify.prisma.adConfig.findFirst({
                 where: { key: 'default' },
             });
 
@@ -45,7 +44,7 @@ const adsRoutes: FastifyPluginAsync = async (fastify) => {
             }
 
             // 取得用戶資料
-            const user = await prisma.user.findUnique({
+            const user = await fastify.prisma.user.findUnique({
                 where: { id: userId },
                 select: {
                     dailyAdViewCount: true,
@@ -71,7 +70,7 @@ const adsRoutes: FastifyPluginAsync = async (fastify) => {
                 const tomorrow = new Date(now);
                 tomorrow.setHours(24, 0, 0, 0);
 
-                await prisma.user.update({
+                await fastify.prisma.user.update({
                     where: { id: userId },
                     data: {
                         dailyAdViewCount: 0,
@@ -129,7 +128,7 @@ const adsRoutes: FastifyPluginAsync = async (fastify) => {
             }
 
             // 取得廣告配置
-            const adConfig = await prisma.adConfig.findFirst({
+            const adConfig = await fastify.prisma.adConfig.findFirst({
                 where: { key: 'default' },
             });
 
@@ -142,7 +141,7 @@ const adsRoutes: FastifyPluginAsync = async (fastify) => {
             }
 
             // 取得用戶資料
-            const user = await prisma.user.findUnique({
+            const user = await fastify.prisma.user.findUnique({
                 where: { id: userId },
             });
 
@@ -163,7 +162,7 @@ const adsRoutes: FastifyPluginAsync = async (fastify) => {
                 const tomorrow = new Date(now);
                 tomorrow.setHours(24, 0, 0, 0);
 
-                await prisma.user.update({
+                await fastify.prisma.user.update({
                     where: { id: userId },
                     data: {
                         dailyAdViewCount: 0,
@@ -187,7 +186,7 @@ const adsRoutes: FastifyPluginAsync = async (fastify) => {
             // TODO: 未來加入 AdMob SSV 驗證
 
             // 記錄廣告觀看
-            await prisma.adView.create({
+            await fastify.prisma.adView.create({
                 data: {
                     userId,
                     adProvider: 'ADMOB',
@@ -203,7 +202,7 @@ const adsRoutes: FastifyPluginAsync = async (fastify) => {
             });
 
             // 更新用戶計數
-            const updatedUser = await prisma.user.update({
+            const updatedUser = await fastify.prisma.user.update({
                 where: { id: userId },
                 data: {
                     dailyAdViewCount: { increment: 1 },

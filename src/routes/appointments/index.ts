@@ -1,5 +1,4 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../app.js'
 
 interface CreateAppointmentBody {
     teacherId: string
@@ -33,7 +32,7 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
         const userId = (request.user as any).id
         const { teacherId, divinationId, scheduledAt, duration = 60, notes } = request.body
 
-        const teacher = await prisma.teacher.findUnique({
+        const teacher = await fastify.prisma.teacher.findUnique({
             where: { id: teacherId }
         })
 
@@ -44,7 +43,7 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const user = await prisma.user.findUnique({
+        const user = await fastify.prisma.user.findUnique({
             where: { id: userId }
         })
 
@@ -74,8 +73,8 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
         // Transaction: 扣點數 + 建立預約 + 記錄交易
         const newBalance = user.creditsBalance - creditsCost
 
-        const [appointment, , transaction] = await prisma.$transaction([
-            prisma.appointment.create({
+        const [appointment, , transaction] = await fastify.prisma.$transaction([
+            fastify.prisma.appointment.create({
                 data: {
                     userId,
                     teacherId,
@@ -87,11 +86,11 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
                     notes
                 }
             }),
-            prisma.user.update({
+            fastify.prisma.user.update({
                 where: { id: userId },
                 data: { creditsBalance: newBalance }
             }),
-            prisma.creditTransaction.create({
+            fastify.prisma.creditTransaction.create({
                 data: {
                     userId,
                     type: 'CONSUMPTION',
@@ -120,7 +119,7 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
     }, async (request) => {
         const userId = (request.user as any).id
 
-        const appointments = await prisma.appointment.findMany({
+        const appointments = await fastify.prisma.appointment.findMany({
             where: { userId },
             include: {
                 teacher: {
@@ -153,7 +152,7 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
     }, async (request, reply) => {
         const userId = (request.user as any).id
 
-        const teacher = await prisma.teacher.findUnique({
+        const teacher = await fastify.prisma.teacher.findUnique({
             where: { userId }
         })
 
@@ -164,7 +163,7 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const appointments = await prisma.appointment.findMany({
+        const appointments = await fastify.prisma.appointment.findMany({
             where: { teacherId: teacher.id },
             include: {
                 user: {
@@ -197,7 +196,7 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
         const userId = (request.user as any).id
         const { appointmentId, reason } = request.body
 
-        const appointment = await prisma.appointment.findUnique({
+        const appointment = await fastify.prisma.appointment.findUnique({
             where: { id: appointmentId }
         })
 
@@ -216,7 +215,7 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         // 退點數 + 更新狀態
-        const user = await prisma.user.findUnique({
+        const user = await fastify.prisma.user.findUnique({
             where: { id: userId }
         })
 
@@ -229,19 +228,19 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
 
         const newBalance = user.creditsBalance + appointment.creditsCost
 
-        await prisma.$transaction([
-            prisma.appointment.update({
+        await fastify.prisma.$transaction([
+            fastify.prisma.appointment.update({
                 where: { id: appointmentId },
                 data: {
                     status: 'CANCELLED',
                     cancelReason: reason
                 }
             }),
-            prisma.user.update({
+            fastify.prisma.user.update({
                 where: { id: userId },
                 data: { creditsBalance: newBalance }
             }),
-            prisma.creditTransaction.create({
+            fastify.prisma.creditTransaction.create({
                 data: {
                     userId,
                     type: 'REFUND',
@@ -279,7 +278,7 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const appointment = await prisma.appointment.findUnique({
+        const appointment = await fastify.prisma.appointment.findUnique({
             where: { id: appointmentId }
         })
 
@@ -305,7 +304,7 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         // 檢查是否已評價
-        const existingReview = await prisma.review.findUnique({
+        const existingReview = await fastify.prisma.review.findUnique({
             where: { appointmentId }
         })
 
@@ -316,7 +315,7 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const review = await prisma.review.create({
+        const review = await fastify.prisma.review.create({
             data: {
                 appointmentId,
                 userId,
@@ -328,14 +327,14 @@ const appointmentRoutes: FastifyPluginAsync = async (fastify) => {
         })
 
         // 更新老師平均評分
-        const allReviews = await prisma.review.findMany({
+        const allReviews = await fastify.prisma.review.findMany({
             where: { teacherId: appointment.teacherId }
         })
 
         const averageRating =
             allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length
 
-        await prisma.teacher.update({
+        await fastify.prisma.teacher.update({
             where: { id: appointment.teacherId },
             data: { averageRating }
         })

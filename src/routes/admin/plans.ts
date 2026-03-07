@@ -1,5 +1,4 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../../app.js'
 import { requireAdmin } from '../../middlewares/admin.js'
 import { createAuditLog, extractRequestInfo, getChanges } from '../../utils/audit.js'
 
@@ -21,7 +20,7 @@ interface PlanBody {
 const adminPlanRoutes: FastifyPluginAsync = async (fastify) => {
     // 取得所有方案（含停用）
     fastify.get('/', { preHandler: requireAdmin }, async () => {
-        const plans = await prisma.subscriptionPlan.findMany({
+        const plans = await fastify.prisma.subscriptionPlan.findMany({
             include: {
                 _count: {
                     select: { subscriptions: true }
@@ -40,7 +39,7 @@ const adminPlanRoutes: FastifyPluginAsync = async (fastify) => {
         const body = request.body
         const adminId = (request.user as any).id
 
-        const existing = await prisma.subscriptionPlan.findUnique({
+        const existing = await fastify.prisma.subscriptionPlan.findUnique({
             where: { tier: body.tier }
         })
 
@@ -51,7 +50,7 @@ const adminPlanRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const plan = await prisma.subscriptionPlan.create({
+        const plan = await fastify.prisma.subscriptionPlan.create({
             data: {
                 ...body,
                 isActive: body.isActive ?? true,
@@ -61,7 +60,7 @@ const adminPlanRoutes: FastifyPluginAsync = async (fastify) => {
 
         // 記錄操作日誌
         const { ipAddress, userAgent } = extractRequestInfo(request)
-        await createAuditLog({
+        await createAuditLog(fastify, {
             adminId,
             action: 'CREATE',
             resource: 'subscription_plan',
@@ -83,7 +82,7 @@ const adminPlanRoutes: FastifyPluginAsync = async (fastify) => {
             const body = request.body
             const adminId = (request.user as any).id
 
-            const oldPlan = await prisma.subscriptionPlan.findUnique({
+            const oldPlan = await fastify.prisma.subscriptionPlan.findUnique({
                 where: { id }
             })
 
@@ -94,7 +93,7 @@ const adminPlanRoutes: FastifyPluginAsync = async (fastify) => {
                 })
             }
 
-            const updated = await prisma.subscriptionPlan.update({
+            const updated = await fastify.prisma.subscriptionPlan.update({
                 where: { id },
                 data: body
             })
@@ -103,7 +102,7 @@ const adminPlanRoutes: FastifyPluginAsync = async (fastify) => {
             const { ipAddress, userAgent } = extractRequestInfo(request)
             const changes = getChanges(oldPlan, updated)
 
-            await createAuditLog({
+            await createAuditLog(fastify, {
                 adminId,
                 action: 'UPDATE',
                 resource: 'subscription_plan',
@@ -124,7 +123,7 @@ const adminPlanRoutes: FastifyPluginAsync = async (fastify) => {
         const { id } = request.params
         const adminId = (request.user as any).id
 
-        const plan = await prisma.subscriptionPlan.findUnique({
+        const plan = await fastify.prisma.subscriptionPlan.findUnique({
             where: { id }
         })
 
@@ -135,14 +134,14 @@ const adminPlanRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const updated = await prisma.subscriptionPlan.update({
+        const updated = await fastify.prisma.subscriptionPlan.update({
             where: { id },
             data: { isActive: false }
         })
 
         // 記錄操作日誌
         const { ipAddress, userAgent } = extractRequestInfo(request)
-        await createAuditLog({
+        await createAuditLog(fastify, {
             adminId,
             action: 'DELETE',
             resource: 'subscription_plan',

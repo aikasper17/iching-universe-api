@@ -1,5 +1,4 @@
 import { FastifyPluginAsync } from 'fastify'
-import { prisma } from '../app.js'
 
 interface StrokeParams {
     character: string
@@ -21,7 +20,7 @@ const strokeRoutes: FastifyPluginAsync = async (fastify) => {
             })
         }
 
-        const stroke = await prisma.kangxiStroke.findUnique({
+        const stroke = await fastify.prisma.kangxiStroke.findUnique({
             where: { character }
         })
 
@@ -52,7 +51,7 @@ const strokeRoutes: FastifyPluginAsync = async (fastify) => {
         const characters = text.split('')
         const results = await Promise.all(
             characters.map(async (char) => {
-                const stroke = await prisma.kangxiStroke.findUnique({
+                const stroke = await fastify.prisma.kangxiStroke.findUnique({
                     where: { character: char }
                 })
                 return {
@@ -79,8 +78,8 @@ const strokeRoutes: FastifyPluginAsync = async (fastify) => {
 
     // 統計資訊
     fastify.get('/stats', async () => {
-        const total = await prisma.kangxiStroke.count()
-        const strokeDistribution = await prisma.$queryRaw<Array<{ strokes: number; count: number }>>`
+        const total = await fastify.prisma.kangxiStroke.count()
+        const strokeDistribution = await fastify.prisma.$queryRaw<Array<{ strokes: number; count: number }>>`
             SELECT strokes, COUNT(*) as count 
             FROM kangxi_strokes 
             GROUP BY strokes 
