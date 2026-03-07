@@ -1,21 +1,35 @@
 import { FastifyPluginAsync } from 'fastify'
 import bcrypt from 'bcrypt'
+import S from 'fluent-json-schema'
 
-interface RegisterBody {
+interface RegisterPayload {
     email: string
     password: string
     displayName?: string
 }
 
-interface LoginBody {
+interface LoginPayload {
     email: string
     password: string
 }
 
 const authRoutes: FastifyPluginAsync = async (fastify) => {
     // 註冊
-    fastify.post<{ Body: RegisterBody }>('/register', async (request, reply) => {
-        const { email, password, displayName } = request.body
+    fastify.post<{ 
+        Body: {
+            payload: RegisterPayload
+        }
+    }>('/register', {
+        schema: {
+            body: S.object()
+                .prop('payload', S.object()
+                    .prop('email', S.string().format('email').required())
+                    .prop('password', S.string().minLength(6).required())
+                    .prop('displayName', S.string())
+                )
+        }
+    }, async (request, reply) => {
+        const { email, password, displayName } = request.body.payload
 
         // 檢查 email 是否已存在
         const existing = await fastify.prisma.user.findUnique({ where: { email } })
@@ -61,8 +75,20 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     })
 
     // 登入
-    fastify.post<{ Body: LoginBody }>('/login', async (request, reply) => {
-        const { email, password } = request.body
+    fastify.post<{ 
+        Body: {
+            payload: LoginPayload
+        }
+    }>('/login', {
+        schema: {
+            body: S.object()
+                .prop('payload', S.object()
+                    .prop('email', S.string().format('email').required())
+                    .prop('password', S.string().required())
+                )
+        }
+    }, async (request, reply) => {
+        const { email, password } = request.body.payload
 
         const user = await fastify.prisma.user.findUnique({ where: { email } })
         if (!user) {
